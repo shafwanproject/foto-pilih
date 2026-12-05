@@ -1,0 +1,54 @@
+<?php
+
+use App\Http\Controllers\GalleryController;
+use App\Http\Controllers\GoogleDriveController;
+use App\Http\Controllers\PackageController;
+use App\Http\Controllers\ProfileController;
+use App\Http\Controllers\ProjectController;
+use Illuminate\Support\Facades\Route;
+
+Route::get('/', function () {
+    return view('welcome');
+});
+
+// Galeri klien (publik, lewat token)
+Route::get('/p/{token}', [GalleryController::class, 'show'])->name('gallery.show');
+Route::get('/p/{token}/photos/{photo}/thumb', [GalleryController::class, 'thumb'])
+    ->middleware('throttle:600,1')
+    ->name('gallery.thumb');
+Route::post('/p/{token}/photos/{photo}/toggle', [GalleryController::class, 'toggle'])
+    ->middleware('throttle:60,1')
+    ->name('gallery.toggle');
+Route::post('/p/{token}/submit', [GalleryController::class, 'submit'])
+    ->middleware('throttle:10,1')
+    ->name('gallery.submit');
+
+Route::get('/dashboard', function () {
+    return view('dashboard');
+})->middleware(['auth', 'verified'])->name('dashboard');
+
+Route::middleware('auth')->group(function () {
+    // Bawaan Breeze
+    Route::get('/profile', [ProfileController::class, 'edit'])->name('profile.edit');
+    Route::patch('/profile', [ProfileController::class, 'update'])->name('profile.update');
+    Route::delete('/profile', [ProfileController::class, 'destroy'])->name('profile.destroy');
+
+    // Koneksi Google Drive
+    Route::get('google/redirect', [GoogleDriveController::class, 'redirect'])->name('google.redirect');
+    Route::get('google/callback', [GoogleDriveController::class, 'callback'])->name('google.callback');
+    Route::post('google/disconnect', [GoogleDriveController::class, 'disconnect'])->name('google.disconnect');
+
+    // Fotografer
+    Route::resource('packages', PackageController::class)->except('show');
+    Route::resource('projects', ProjectController::class)->only(['index', 'create', 'store', 'show']);
+    Route::post('projects/{project}/import-drive', [ProjectController::class, 'importDrive'])
+        ->name('projects.import-drive');
+    Route::post('projects/{project}/dummy-photos', [ProjectController::class, 'dummyPhotos'])
+        ->name('projects.dummy-photos');
+    Route::post('projects/{project}/unlock', [ProjectController::class, 'unlock'])
+        ->name('projects.unlock');
+    Route::get('projects/{project}/selections.csv', [ProjectController::class, 'exportCsv'])
+        ->name('projects.export-csv');
+});
+
+require __DIR__.'/auth.php';

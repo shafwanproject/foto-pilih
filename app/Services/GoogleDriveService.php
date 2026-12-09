@@ -4,6 +4,7 @@ namespace App\Services;
 
 use App\Models\User;
 use Illuminate\Support\Facades\Http;
+use Psr\Http\Message\ResponseInterface;
 use RuntimeException;
 
 class GoogleDriveService
@@ -93,7 +94,7 @@ class GoogleDriveService
     /**
      * Ambil gambar thumbnail (isi file) dari Drive. Null kalau tidak tersedia.
      */
-    public function thumbnail(User $user, string $fileId): ?string
+    public function thumbnail(User $user, string $fileId, int $size = 480): ?string
     {
         $token = $this->accessToken($user);
 
@@ -109,11 +110,31 @@ class GoogleDriveService
         }
 
         // Link bawaan berukuran kecil (=s220). Minta ukuran lebih besar.
-        $link = preg_replace('/=s\d+$/', '=s480', $link);
+        $link = preg_replace('/=s\d+$/', '=s'.$size, $link);
 
         $img = Http::withToken($token)->get($link);
 
         return $img->successful() ? $img->body() : null;
+    }
+
+    /**
+     * Buka file asli dari Drive sebagai stream, supaya bisa diteruskan ke klien
+     * tanpa memuat seluruh file ke memori.
+     */
+    public function download(User $user, string $fileId): ResponseInterface
+    {
+        $res = Http::withToken($this->accessToken($user))
+            ->withOptions(['stream' => true])
+            ->get(self::API.'/files/'.$fileId, [
+                'alt' => 'media',
+                'supportsAllDrives' => 'true',
+            ]);
+
+        if ($res->failed()) {
+            throw new RuntimeException('Gagal mengunduh file dari Drive ('.$res->status().').');
+        }
+
+        return $res->toPsrResponse();
     }
 
     /**

@@ -67,14 +67,21 @@
                         <thead>
                             <tr class="border-b text-gray-500">
                                 <th class="py-2 w-12">No</th>
+                                <th class="w-20">Foto</th>
                                 <th>Nama file</th>
                                 <th>Catatan</th>
                             </tr>
                         </thead>
                         <tbody>
                             @foreach ($selectedPhotos as $i => $selection)
-                                <tr class="border-b">
-                                    <td class="py-2">{{ $i + 1 }}</td>
+                            <td class="py-2">{{ $i + 1 }}</td>
+                                                                <td class="py-1">
+                                                                    @if ($selection->photo->drive_file_id)
+                                                                        <img src="{{ route('gallery.thumb', [$project->share_token, $selection->photo]) }}"
+                                                                            alt="" loading="lazy" onerror="this.remove()"
+                                                                            class="h-14 w-14 rounded object-cover">
+                                                                    @endif
+                                                                </td>
                                     <td>{{ $selection->photo->file_name }}</td>
                                     <td class="text-gray-500">{{ $selection->note ?? '-' }}</td>
                                 </tr>
@@ -91,7 +98,69 @@
                     <x-secondary-button type="submit">Buka kunci pilihan</x-secondary-button>
                 </form>
             @endif
+                        {{-- Hasil edit --}}
+            @if (in_array($project->status, [\App\Enums\ProjectStatus::Submitted, \App\Enums\ProjectStatus::Editing, \App\Enums\ProjectStatus::Done], true))
+                @php $deliverables = $project->deliverables()->orderBy('file_name')->get(); @endphp
 
+                <div class="bg-white shadow sm:rounded-lg p-6 text-sm">
+                    <p class="font-semibold mb-2">Hasil edit</p>
+
+                    @if ($project->status === \App\Enums\ProjectStatus::Done)
+                        <p class="text-green-700">
+                            Selesai. Klien bisa mengunduh {{ $deliverables->count() }} foto hasil edit dari link galerinya.
+                        </p>
+
+                        @php
+                            $doneWaUrl = $project->client->whatsappUrl(
+                                "Halo {$project->client->name}, hasil edit foto \"{$project->title}\" sudah siap. Buka link galeri yang sama untuk mengunduhnya: {$galleryUrl}"
+                            );
+                        @endphp
+
+                        @if ($doneWaUrl)
+                            <a href="{{ $doneWaUrl }}" target="_blank"
+                               class="mt-3 inline-block rounded bg-green-600 px-4 py-2 text-white">
+                                Kabari klien via WhatsApp
+                            </a>
+                        @else
+                            <p class="mt-3 text-gray-500">Nomor WhatsApp klien belum diisi, jadi kabari klien lewat cara lain.</p>
+                        @endif
+                    @else
+                        @if (auth()->user()->hasDriveConnected())
+                            <p class="mb-3 text-gray-500">
+                                Taruh foto yang sudah diedit di satu folder Drive, lalu tempel link folder itu di sini.
+                                Status proyek berubah jadi "Sedang diedit".
+                            </p>
+
+                            <form method="POST" action="{{ route('projects.import-results', $project) }}"
+                                  class="flex flex-col gap-2 sm:flex-row">
+                                @csrf
+                                <input type="text" name="result_folder" value="{{ old('result_folder') }}"
+                                       placeholder="https://drive.google.com/drive/folders/..."
+                                       class="flex-1 rounded border-gray-300 text-sm" required>
+                                <x-primary-button>Impor hasil edit</x-primary-button>
+                            </form>
+                            <x-input-error :messages="$errors->get('result_folder')" class="mt-2" />
+                        @else
+                            <p class="text-gray-500">
+                                Google Drive belum terhubung.
+                                <a href="{{ route('dashboard') }}" class="underline">Hubungkan di Dashboard</a>.
+                            </p>
+                        @endif
+
+                        @if ($deliverables->isNotEmpty())
+                            <div class="mt-4 border-t pt-4">
+                                <p>{{ $deliverables->count() }} foto hasil edit sudah diimpor.</p>
+
+                                <form method="POST" action="{{ route('projects.finish', $project) }}" class="mt-3"
+                                      onsubmit="return confirm('Tandai selesai? Klien langsung bisa mengunduh hasil edit.')">
+                                    @csrf
+                                    <button class="rounded bg-green-600 px-4 py-2 text-white">Tandai selesai</button>
+                                </form>
+                            </div>
+                        @endif
+                    @endif
+                </div>
+            @endif
                         {{-- Impor foto dari Google Drive --}}
             <div class="bg-white shadow sm:rounded-lg p-6 text-sm">
                 <p class="font-semibold mb-2">Foto dari Google Drive</p>

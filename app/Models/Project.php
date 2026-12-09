@@ -50,11 +50,14 @@ class Project extends Model
     {
         return $this->hasMany(Photo::class);
     }
-
     public function selections(): HasMany
     {
         return $this->hasMany(Selection::class);
     }
+    public function deliverables(): HasMany
+    {
+        return $this->hasMany(Deliverable::class);
+    }       
 
     public function remainingQuota(): int
     {

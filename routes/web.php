@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\DeliveryController;
 use App\Http\Controllers\GalleryController;
 use App\Http\Controllers\GoogleDriveController;
 use App\Http\Controllers\PackageController;
@@ -12,16 +13,34 @@ Route::get('/', function () {
 });
 
 // Galeri klien (publik, lewat token)
+// Parameter ketiga di throttle adalah awalan, supaya tiap route punya hitungan sendiri.
 Route::get('/p/{token}', [GalleryController::class, 'show'])->name('gallery.show');
 Route::get('/p/{token}/photos/{photo}/thumb', [GalleryController::class, 'thumb'])
-    ->middleware('throttle:600,1')
+    ->middleware('throttle:600,1,thumb')
     ->name('gallery.thumb');
+Route::get('/p/{token}/photos/{photo}/large', [GalleryController::class, 'large'])
+    ->middleware('throttle:300,1,large')
+    ->name('gallery.large');
 Route::post('/p/{token}/photos/{photo}/toggle', [GalleryController::class, 'toggle'])
-    ->middleware('throttle:60,1')
+    ->middleware('throttle:60,1,toggle')
     ->name('gallery.toggle');
+Route::post('/p/{token}/photos/{photo}/note', [GalleryController::class, 'note'])
+    ->middleware('throttle:120,1,note')
+    ->name('gallery.note');
 Route::post('/p/{token}/submit', [GalleryController::class, 'submit'])
-    ->middleware('throttle:10,1')
+    ->middleware('throttle:10,1,submit')
     ->name('gallery.submit');
+
+// Hasil edit untuk klien (hanya aktif kalau proyek berstatus selesai)
+Route::get('/p/{token}/results/download-all', [DeliveryController::class, 'downloadAll'])
+    ->middleware('throttle:3,1,zip')
+    ->name('delivery.download-all');
+Route::get('/p/{token}/results/{deliverable}/thumb', [DeliveryController::class, 'thumb'])
+    ->middleware('throttle:600,1,resultthumb')
+    ->name('delivery.thumb');
+Route::get('/p/{token}/results/{deliverable}/download', [DeliveryController::class, 'download'])
+    ->middleware('throttle:30,1,resultdownload')
+    ->name('delivery.download');
 
 Route::get('/dashboard', function () {
     return view('dashboard');
@@ -49,6 +68,10 @@ Route::middleware('auth')->group(function () {
         ->name('projects.unlock');
     Route::get('projects/{project}/selections.csv', [ProjectController::class, 'exportCsv'])
         ->name('projects.export-csv');
+    Route::post('projects/{project}/import-results', [DeliveryController::class, 'importResults'])
+        ->name('projects.import-results');
+    Route::post('projects/{project}/finish', [DeliveryController::class, 'finish'])
+        ->name('projects.finish');
 });
 
 require __DIR__.'/auth.php';

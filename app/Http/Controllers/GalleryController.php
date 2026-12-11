@@ -19,7 +19,7 @@ class GalleryController extends Controller
     public function show(string $token)
     {
         $project = $this->findProject($token);
-        $project->load('client', 'package');
+         $project->load('client', 'package', 'user');
 
         $photos = $project->photos()->orderBy('file_name')->get();
         $selectedIds = $project->selections()->pluck('photo_id')->all();

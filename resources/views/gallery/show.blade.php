@@ -5,15 +5,57 @@
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="csrf-token" content="{{ csrf_token() }}">
     <title>{{ $project->title }}</title>
-    @vite(['resources/css/app.css', 'resources/js/app.js'])
-</head>
-<body class="bg-gray-50 text-gray-900">
 
-@php
-    $deliverables = $project->status === \App\Enums\ProjectStatus::Done
-        ? $project->deliverables()->orderBy('file_name')->get()
-        : collect();
-@endphp
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@500;600;700&display=swap" rel="stylesheet">
+
+    @vite(['resources/css/app.css', 'resources/js/app.js'])
+
+    @php
+        $studioName = $project->user->studio_name ?: $project->user->name;
+
+        $accent = $project->user->brand_color;
+        if (! $accent || ! preg_match('/^#[0-9a-fA-F]{6}$/', $accent)) {
+            $accent = '#a8643f';
+        }
+
+        // Pilih warna teks yang terbaca di atas warna aksen
+        $hex = ltrim($accent, '#');
+        $lum = (0.299 * hexdec(substr($hex, 0, 2))
+              + 0.587 * hexdec(substr($hex, 2, 2))
+              + 0.114 * hexdec(substr($hex, 4, 2))) / 255;
+        $ink = $lum > 0.65 ? '#2b2118' : '#ffffff';
+
+        $deliverables = $project->status === \App\Enums\ProjectStatus::Done
+            ? $project->deliverables()->orderBy('file_name')->get()
+            : collect();
+    @endphp
+
+    <style>
+        :root {
+            --accent: {{ $accent }};
+            --accent-ink: {{ $ink }};
+            --paper: #faf6ef;
+            --card: #fffdf8;
+            --line: #e8dfd0;
+            --text: #3b3128;
+            --muted: #8a7b6a;
+        }
+        body.page { background: var(--paper); color: var(--text); }
+        .serif { font-family: 'Cormorant Garamond', Georgia, 'Times New Roman', serif; }
+        .muted { color: var(--muted); }
+        .glass { background: rgba(250, 246, 239, 0.94); backdrop-filter: blur(8px); border-color: var(--line); }
+        .card { background: var(--card); border: 1px solid var(--line); }
+        .ph { background: linear-gradient(135deg, #efe6d6, #e2d6c0); }
+        .btn-accent { background: var(--accent); color: var(--accent-ink); }
+        .bar-accent { background: var(--accent); }
+        .ring-accent { box-shadow: 0 0 0 3px var(--accent); }
+        .dot-on { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
+        .dot-off { background: rgba(0, 0, 0, 0.28); border-color: #ffffff; color: transparent; }
+    </style>
+</head>
+<body class="page antialiased">
 
 <script>
     window.galleryInit = @js([
@@ -337,62 +379,70 @@
      x-effect="document.body.style.overflow = viewing ? 'hidden' : ''">
 
     {{-- Header menempel di atas --}}
-    <header class="sticky top-0 z-10 border-b bg-white/95 backdrop-blur">
-        <div class="mx-auto max-w-5xl px-4 py-3">
+    <header class="glass sticky top-0 z-10 border-b">
+        <div class="mx-auto max-w-6xl px-4 py-3">
             <div class="flex items-center justify-between gap-3">
                 <div class="min-w-0">
-                    <h1 class="truncate text-base font-semibold">{{ $project->title }}</h1>
-                    <p class="text-xs text-gray-500">
-                        Paket {{ $project->package?->name ?? '' }} · pilih hingga {{ $project->edit_quota }} foto
-                    </p>
+                    <p class="muted truncate text-xs font-medium uppercase tracking-widest">{{ $studioName }}</p>
+                    <h1 class="serif truncate text-2xl font-semibold leading-tight">{{ $project->title }}</h1>
                 </div>
                 <div class="shrink-0 text-right">
-                    <span class="text-xl font-bold" x-text="count"></span>
-                    <span class="text-sm text-gray-500">/ {{ $project->edit_quota }}</span>
+                    <span class="serif text-3xl font-semibold" x-text="count"></span>
+                    <span class="muted text-sm">/ {{ $project->edit_quota }}</span>
                 </div>
             </div>
 
-            <div class="mt-2 h-1.5 w-full overflow-hidden rounded bg-gray-200">
-                <div class="h-full rounded transition-all duration-300"
-                     :class="count >= quota ? 'bg-green-600' : 'bg-blue-600'"
+            <div class="mt-2 h-1 w-full overflow-hidden rounded-full" style="background: var(--line)">
+                <div class="bar-accent h-full rounded-full transition-all duration-300"
                      :style="`width: ${percent}%`"></div>
             </div>
         </div>
     </header>
 
-    <main class="mx-auto max-w-5xl px-2 pb-28 pt-3 sm:px-4">
-        @if ($project->status === \App\Enums\ProjectStatus::Done)
-            <section class="mb-6">
-                <div class="mb-3 rounded bg-green-100 p-3 text-sm text-green-800">
-                    Hasil edit sudah siap. Unduh satu per satu di bawah tiap foto, atau sekaligus lewat tombol ZIP.
-                </div>
+    <main class="mx-auto max-w-6xl px-3 pb-28 pt-5 sm:px-4">
 
+        {{-- Sapaan --}}
+        <div class="mb-6 text-center">
+            <p class="serif text-2xl">Halo, {{ $project->client->name }}</p>
+            <p class="muted mx-auto mt-1 max-w-md text-sm">
+                @if ($project->status === \App\Enums\ProjectStatus::Done)
+                    Terima kasih sudah mempercayakan momenmu kepada kami. Hasil edit sudah siap diunduh.
+                @else
+                    Pilih hingga {{ $project->edit_quota }} foto favoritmu
+                    @if ($project->package) dari paket {{ $project->package->name }} @endif.
+                    Ketuk foto untuk melihatnya lebih besar.
+                @endif
+            </p>
+        </div>
+
+        @if ($project->status === \App\Enums\ProjectStatus::Done)
+            <section class="mb-10">
                 @if ($deliverables->count() > 1)
                     <a href="{{ route('delivery.download-all', $project->share_token) }}"
                        @click="clickZip($event)"
                        :aria-disabled="zipBusy"
-                       class="mb-2 block rounded-lg px-4 py-3 text-center text-sm font-semibold text-white"
-                       :class="zipBusy ? 'cursor-not-allowed bg-gray-400' : 'bg-blue-600'">
+                       class="mx-auto mb-2 block max-w-md rounded-xl px-4 py-3 text-center text-sm font-semibold"
+                       :class="zipBusy ? 'cursor-not-allowed bg-stone-400 text-white' : 'btn-accent'">
                         <span x-text="zipBusy
                             ? 'Unduhan dimulai, cek folder Unduhan'
                             : (zipStarted ? 'Unduh lagi (ZIP)' : 'Unduh semua (ZIP)')"></span>
                     </a>
-                    <p class="mb-3 text-xs text-gray-500">
+                    <p class="muted mx-auto mb-4 max-w-md text-center text-xs">
                         Satu kali klik sudah cukup. File ZIP disiapkan sambil diunduh, jadi prosesnya bisa memakan
                         waktu beberapa saat tergantung jumlah foto.
                     </p>
                 @endif
 
-                <p x-show="downloadedCount > 0" class="mb-3 text-xs text-gray-500">
+                <p x-show="downloadedCount > 0" class="muted mb-3 text-center text-xs">
                     Sudah diunduh: <span x-text="downloadedCount"></span> dari {{ $deliverables->count() }} foto
                 </p>
 
                 <div class="grid grid-cols-2 gap-3 sm:grid-cols-3 md:grid-cols-4">
                     @foreach ($deliverables as $item)
-                        <div class="overflow-hidden rounded-lg bg-white shadow"
-                             :class="isDownloaded({{ $item->id }}) ? 'ring-2 ring-green-500' : ''">
-                            <div class="relative aspect-square bg-gradient-to-br from-gray-200 to-gray-300">
-                                <span class="absolute inset-0 flex items-center justify-center px-1 text-center text-xs text-gray-500">
+                        <div class="card overflow-hidden rounded-xl"
+                             :class="isDownloaded({{ $item->id }}) ? 'ring-accent' : ''">
+                            <div class="ph relative aspect-square">
+                                <span class="muted absolute inset-0 flex items-center justify-center px-1 text-center text-xs">
                                     {{ $item->file_name }}
                                 </span>
                                 <img src="{{ route('delivery.thumb', [$project->share_token, $item]) }}"
@@ -402,16 +452,15 @@
                                      class="absolute inset-0 h-full w-full object-cover">
 
                                 <span x-show="isDownloaded({{ $item->id }})"
-                                      class="absolute right-2 top-2 rounded-full bg-green-600 px-2 py-0.5 text-xs font-semibold text-white">
+                                      class="btn-accent absolute right-2 top-2 rounded-full px-2 py-0.5 text-xs font-semibold">
                                     ✓ Diunduh
                                 </span>
                             </div>
                             <a href="{{ route('delivery.download', [$project->share_token, $item]) }}"
                                @click="clickDownload($event, {{ $item->id }})"
                                class="block px-3 py-2 text-center text-sm font-semibold"
-                               :class="downloading[{{ $item->id }}]
-                                   ? 'text-gray-400'
-                                   : (isDownloaded({{ $item->id }}) ? 'text-green-700' : 'text-blue-600')">
+                               :class="downloading[{{ $item->id }}] ? 'text-stone-400' : ''"
+                               :style="downloading[{{ $item->id }}] ? '' : 'color: var(--accent)'">
                                 <span x-text="downloading[{{ $item->id }}]
                                     ? 'Mengunduh...'
                                     : (isDownloaded({{ $item->id }}) ? 'Unduh lagi' : 'Unduh')"></span>
@@ -421,85 +470,100 @@
                 </div>
             </section>
         @elseif ($project->status === \App\Enums\ProjectStatus::Editing)
-            <div class="mb-3 rounded bg-blue-100 p-3 text-sm text-blue-800">
+            <div class="mx-auto mb-5 max-w-xl rounded-xl border border-amber-200 bg-amber-50 p-3 text-center text-sm text-amber-900">
                 Pilihan terkirim. Fotografer sedang mengedit foto pilihanmu, cek lagi nanti di link ini.
             </div>
         @else
-            <div x-show="locked" class="mb-3 rounded bg-green-100 p-3 text-sm text-green-800">
+            <div x-show="locked" class="mx-auto mb-5 max-w-xl rounded-xl border border-emerald-200 bg-emerald-50 p-3 text-center text-sm text-emerald-900">
                 Pilihan terkirim, menunggu hasil edit dari fotografer. Pilihan tidak bisa diubah lagi.
                 Kalau perlu mengganti, hubungi fotografer kamu.
             </div>
         @endif
 
-        <div x-show="error" x-transition class="mb-3 rounded bg-red-100 p-3 text-sm text-red-800" x-text="error"></div>
+        <div x-show="error" x-transition
+             class="mx-auto mb-4 max-w-xl rounded-xl border border-red-200 bg-red-50 p-3 text-center text-sm text-red-800"
+             x-text="error"></div>
 
         @if ($photos->isEmpty())
-            <p class="py-16 text-center text-gray-500">Foto belum tersedia. Hubungi fotografer kamu.</p>
+            <p class="muted py-16 text-center">Foto belum tersedia. Hubungi fotografer kamu.</p>
         @else
-            <p x-show="!locked" class="mb-2 text-xs text-gray-500">
-                Ketuk foto untuk melihatnya lebih besar. Ketuk lingkaran di pojok untuk memilih.
-            </p>
+            @if ($project->status === \App\Enums\ProjectStatus::Done)
+                <p class="serif muted mb-3 text-center text-xl">Foto yang kamu pilih</p>
+            @endif
 
-            <div class="grid grid-cols-2 gap-2 sm:grid-cols-3 md:grid-cols-4">
+            {{-- Tata letak bertingkat dengan rasio asli --}}
+            <div class="columns-2 gap-3 sm:columns-3 lg:columns-4">
                 @foreach ($photos as $photo)
-                    <div class="relative aspect-square overflow-hidden rounded-lg bg-gradient-to-br from-gray-200 to-gray-300 transition"
-                         :class="{
-                             'ring-4 ring-blue-600': isSelected({{ $photo->id }}),
-                             'opacity-40': !canPick({{ $photo->id }}) && !locked,
-                             'animate-pulse': busy === {{ $photo->id }},
-                         }">
-                        <span class="absolute inset-0 flex items-center justify-center px-1 text-center text-xs text-gray-500">
-                            {{ $photo->file_name }}
-                        </span>
+                    @php
+                        $ratio = ($photo->width && $photo->height)
+                            ? round(max(0.5, min(2.5, $photo->width / $photo->height)), 4)
+                            : 1.5;
+                    @endphp
 
-                        @if ($photo->drive_file_id)
-                            <img src="{{ route('gallery.thumb', [$project->share_token, $photo]) }}"
-                                 alt="{{ $photo->file_name }}"
-                                 loading="lazy"
-                                 onerror="this.remove()"
-                                 class="absolute inset-0 h-full w-full object-cover">
-                        @endif
+                    <div class="mb-3 break-inside-avoid">
+                        <div class="ph relative overflow-hidden rounded-lg transition"
+                             style="aspect-ratio: {{ $ratio }}"
+                             :class="{
+                                 'ring-accent': isSelected({{ $photo->id }}),
+                                 'opacity-40': !canPick({{ $photo->id }}) && !locked,
+                                 'animate-pulse': busy === {{ $photo->id }},
+                             }">
+                            <span class="muted absolute inset-0 flex items-center justify-center px-1 text-center text-xs">
+                                {{ $photo->file_name }}
+                            </span>
 
-                        {{-- Ketuk foto: buka tampilan besar --}}
-                        <button type="button"
-                                @click="open({{ $loop->index }})"
-                                class="absolute inset-0"
-                                aria-label="Lihat foto {{ $photo->file_name }}"></button>
+                            @if ($photo->drive_file_id)
+                                <img src="{{ route('gallery.thumb', [$project->share_token, $photo]) }}"
+                                     alt="{{ $photo->file_name }}"
+                                     loading="lazy"
+                                     onerror="this.remove()"
+                                     class="absolute inset-0 h-full w-full object-cover">
+                            @endif
 
-                        {{-- Lingkaran pilih --}}
-                        <button type="button"
-                                x-show="!locked || isSelected({{ $photo->id }})"
-                                @click.stop="toggle({{ $photo->id }})"
-                                :disabled="locked"
-                                class="absolute right-2 top-2 z-10 flex h-8 w-8 items-center justify-center rounded-full border-2 text-sm"
-                                :class="isSelected({{ $photo->id }})
-                                    ? 'border-blue-600 bg-blue-600 text-white'
-                                    : 'border-white bg-black/30 text-transparent'"
-                                :aria-label="isSelected({{ $photo->id }}) ? 'Batalkan pilihan' : 'Pilih foto'">
-                            ✓
-                        </button>
+                            {{-- Ketuk foto: buka tampilan besar --}}
+                            <button type="button"
+                                    @click="open({{ $loop->index }})"
+                                    class="absolute inset-0"
+                                    aria-label="Lihat foto {{ $photo->file_name }}"></button>
 
-                        {{-- Penanda ada catatan --}}
-                        <span x-show="notes[{{ $photo->id }}]"
-                              class="absolute bottom-2 left-2 rounded bg-black/60 px-1.5 py-0.5 text-xs text-white">
-                            📝
-                        </span>
+                            {{-- Lingkaran pilih --}}
+                            <button type="button"
+                                    x-show="!locked || isSelected({{ $photo->id }})"
+                                    @click.stop="toggle({{ $photo->id }})"
+                                    :disabled="locked"
+                                    class="absolute right-2 top-2 z-10 flex h-8 w-8 items-center justify-center rounded-full border-2 text-sm"
+                                    :class="isSelected({{ $photo->id }}) ? 'dot-on' : 'dot-off'"
+                                    :aria-label="isSelected({{ $photo->id }}) ? 'Batalkan pilihan' : 'Pilih foto'">
+                                ✓
+                            </button>
+
+                            {{-- Penanda ada catatan --}}
+                            <span x-show="notes[{{ $photo->id }}]"
+                                  class="absolute bottom-2 left-2 rounded bg-black/60 px-1.5 py-0.5 text-xs text-white">
+                                📝
+                            </span>
+                        </div>
                     </div>
                 @endforeach
             </div>
         @endif
+
+        <p class="muted mt-8 text-center text-xs">
+            Link galeri ini bersifat pribadi, mohon tidak dibagikan ke orang lain.
+        </p>
     </main>
 
     {{-- Bar bawah: tombol kirim --}}
-    <div x-show="!locked" class="fixed inset-x-0 bottom-0 z-10 border-t bg-white p-3">
-        <div class="mx-auto flex max-w-5xl items-center justify-between gap-3">
-            <p class="text-sm text-gray-600">
-                <span class="font-semibold" x-text="count"></span> dari {{ $project->edit_quota }} foto dipilih
+    <div x-show="!locked" class="glass fixed inset-x-0 bottom-0 z-10 border-t p-3">
+        <div class="mx-auto flex max-w-6xl items-center justify-between gap-3">
+            <p class="text-sm">
+                <span class="font-semibold" x-text="count"></span>
+                <span class="muted">dari {{ $project->edit_quota }} foto dipilih</span>
             </p>
             <button type="button"
                     @click="confirming = true"
                     :disabled="count === 0"
-                    class="rounded-lg bg-blue-600 px-5 py-2.5 text-sm font-semibold text-white disabled:cursor-not-allowed disabled:bg-gray-300">
+                    class="btn-accent rounded-lg px-5 py-2.5 text-sm font-semibold disabled:cursor-not-allowed disabled:opacity-40">
                 Kirim Pilihan
             </button>
         </div>
@@ -507,11 +571,11 @@
 
     {{-- Tampilan besar --}}
     <template x-if="viewing && current">
-        <div class="fixed inset-0 z-30 flex flex-col bg-black text-white" role="dialog" aria-modal="true">
+        <div class="fixed inset-0 z-30 flex flex-col text-white" style="background: #1c1713" role="dialog" aria-modal="true">
             <div class="flex items-center justify-between gap-3 px-3 py-2">
                 <button type="button" @click="close()" class="rounded px-2 py-1 text-xl" aria-label="Tutup">✕</button>
-                <p class="min-w-0 truncate text-sm text-gray-300" x-text="current.name"></p>
-                <p class="shrink-0 text-sm text-gray-300">
+                <p class="min-w-0 truncate text-sm text-stone-300" x-text="current.name"></p>
+                <p class="shrink-0 text-sm text-stone-300">
                     <span x-text="index + 1"></span> / <span x-text="photos.length"></span>
                 </p>
             </div>
@@ -520,7 +584,7 @@
                  @touchstart.passive="touchX = $event.changedTouches[0].clientX"
                  @touchend.passive="swipe($event)">
 
-                <div class="absolute inset-0 flex items-center justify-center px-6 text-center text-sm text-gray-400">
+                <div class="absolute inset-0 flex items-center justify-center px-6 text-center text-sm text-stone-400">
                     <span x-show="current.img && !imgLoaded && !imgError">Memuat foto...</span>
                     <span x-show="!current.img || imgError"
                           x-text="current.name + ' (pratinjau tidak tersedia)'"></span>
@@ -543,10 +607,10 @@
                         aria-label="Foto berikutnya">›</button>
             </div>
 
-            <div class="bg-neutral-900 p-3">
+            <div class="p-3" style="background: #2a231d">
                 <div class="mx-auto max-w-xl">
                     <div class="flex items-center justify-between gap-3">
-                        <p class="text-sm text-gray-300">
+                        <p class="text-sm text-stone-300">
                             <span class="font-semibold" x-text="count"></span> / {{ $project->edit_quota }} dipilih
                         </p>
 
@@ -555,7 +619,7 @@
                                 @click="toggle(current.id)"
                                 :disabled="busy !== null || !canPick(current.id)"
                                 class="rounded-lg px-4 py-2 text-sm font-semibold disabled:opacity-50"
-                                :class="isSelected(current.id) ? 'bg-blue-600 text-white' : 'bg-white text-gray-900'">
+                                :class="isSelected(current.id) ? 'btn-accent' : 'bg-white text-stone-900'">
                             <span x-text="isSelected(current.id)
                                 ? '✓ Dipilih'
                                 : (canPick(current.id) ? 'Pilih foto ini' : 'Kuota penuh')"></span>
@@ -573,9 +637,10 @@
                                   :placeholder="isSelected(current.id)
                                       ? 'Catatan untuk foto ini, misalnya: tolong cerahkan sedikit'
                                       : 'Pilih foto ini dulu untuk menulis catatan'"
-                                  class="w-full rounded-lg border-0 bg-neutral-800 p-2 text-sm text-white placeholder-gray-500 disabled:opacity-50"></textarea>
+                                  class="w-full rounded-lg border-0 p-2 text-sm text-white placeholder-stone-500 disabled:opacity-50"
+                                  style="background: #3a3129"></textarea>
 
-                        <p class="mt-1 text-xs text-gray-400" x-show="!locked">
+                        <p class="mt-1 text-xs text-stone-400" x-show="!locked">
                             <span x-text="noteDraft.length"></span>/300
                             <span x-show="noteStatus === 'saving'"> · menyimpan...</span>
                             <span x-show="noteStatus === 'saved'"> · tersimpan</span>
@@ -591,17 +656,17 @@
     <div x-show="confirming" x-transition.opacity
          class="fixed inset-0 z-40 flex items-end justify-center bg-black/50 p-4 sm:items-center"
          @keydown.escape.window="confirming = false" style="display: none;">
-        <div class="w-full max-w-sm rounded-xl bg-white p-5" @click.outside="confirming = false">
-            <h2 class="text-lg font-semibold">Kirim pilihan?</h2>
-            <p class="mt-2 text-sm text-gray-600">
-                Kamu memilih <strong x-text="count"></strong> dari {{ $project->edit_quota }} foto.
-                Setelah dikirim, pilihan <strong>tidak bisa diubah</strong>.
+        <div class="card w-full max-w-sm rounded-2xl p-5" @click.outside="confirming = false">
+            <h2 class="serif text-2xl font-semibold">Kirim pilihan?</h2>
+            <p class="muted mt-2 text-sm">
+                Kamu memilih <strong class="text-stone-800" x-text="count"></strong> dari {{ $project->edit_quota }} foto.
+                Setelah dikirim, pilihan <strong class="text-stone-800">tidak bisa diubah</strong>.
             </p>
             <div class="mt-5 flex justify-end gap-2">
                 <button type="button" @click="confirming = false"
-                        class="rounded-lg border px-4 py-2 text-sm">Periksa lagi</button>
+                        class="rounded-lg border bg-white px-4 py-2 text-sm" style="border-color: var(--line)">Periksa lagi</button>
                 <button type="button" @click="submit()" :disabled="submitting"
-                        class="rounded-lg bg-blue-600 px-4 py-2 text-sm font-semibold text-white disabled:opacity-60">
+                        class="btn-accent rounded-lg px-4 py-2 text-sm font-semibold disabled:opacity-60">
                     <span x-show="!submitting">Ya, kirim</span>
                     <span x-show="submitting">Mengirim...</span>
                 </button>

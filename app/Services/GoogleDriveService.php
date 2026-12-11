@@ -69,7 +69,7 @@ class GoogleDriveService
         do {
             $res = Http::withToken($token)->get(self::API.'/files', array_filter([
                 'q' => "'{$folderId}' in parents and mimeType contains 'image/' and trashed = false",
-                'fields' => 'nextPageToken, files(id, name)',
+                'fields' => 'nextPageToken, files(id, name, imageMediaMetadata(width, height, rotation))',
                 'pageSize' => 1000,
                 'orderBy' => 'name',
                 'supportsAllDrives' => 'true',
@@ -82,7 +82,21 @@ class GoogleDriveService
             }
 
             foreach ($res->json('files', []) as $file) {
-                $files[] = ['id' => $file['id'], 'name' => $file['name']];
+                $meta = $file['imageMediaMetadata'] ?? [];
+                $width = $meta['width'] ?? null;
+                $height = $meta['height'] ?? null;
+
+                // Rotasi ganjil (90 atau 270 derajat) menukar lebar dan tinggi
+                if ($width && $height && (($meta['rotation'] ?? 0) % 2) === 1) {
+                    [$width, $height] = [$height, $width];
+                }
+
+                $files[] = [
+                    'id' => $file['id'],
+                    'name' => $file['name'],
+                    'width' => $width,
+                    'height' => $height,
+                ];
             }
 
             $pageToken = $res->json('nextPageToken');

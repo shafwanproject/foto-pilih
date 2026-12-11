@@ -12,15 +12,31 @@ use RuntimeException;
 
 class ProjectController extends Controller
 {
-    public function index()
+    public function index(Request $request)
     {
-        $projects = auth()->user()->projects()
+        $filter = $request->query('status');
+
+        if (! in_array($filter, array_column(ProjectStatus::cases(), 'value'), true)) {
+            $filter = null;
+        }
+
+        $query = auth()->user()->projects()
             ->with('client')
             ->withCount('selections')
-            ->latest()
-            ->get();
+            ->latest();
 
-        return view('projects.index', compact('projects'));
+        if ($filter) {
+            $query->where('status', $filter);
+        }
+
+        $projects = $query->get();
+
+        $counts = auth()->user()->projects()
+            ->selectRaw('status, count(*) as total')
+            ->groupBy('status')
+            ->pluck('total', 'status');
+
+        return view('projects.index', compact('projects', 'filter', 'counts'));
     }
 
     public function create()
@@ -106,12 +122,29 @@ class ProjectController extends Controller
 
         $existing = $project->photos()->pluck('drive_file_id')->all();
 
+        // Isi ukuran untuk foto lama yang belum punya (dipakai tata letak galeri)
+        $sizesFilled = 0;
+
+        foreach ($files as $file) {
+            $w = $file['width'] ?? null;
+            $h = $file['height'] ?? null;
+
+            if ($w && $h && in_array($file['id'], $existing, true)) {
+                $sizesFilled += $project->photos()
+                    ->where('drive_file_id', $file['id'])
+                    ->whereNull('width')
+                    ->update(['width' => $w, 'height' => $h]);
+            }
+        }
+
         $rows = collect($files)
             ->reject(fn ($file) => in_array($file['id'], $existing, true))
             ->map(fn ($file) => [
                 'project_id' => $project->id,
                 'drive_file_id' => $file['id'],
                 'file_name' => $file['name'],
+                'width' => $file['width'] ?? null,
+                'height' => $file['height'] ?? null,
                 'created_at' => now(),
                 'updated_at' => now(),
             ])
@@ -122,7 +155,13 @@ class ProjectController extends Controller
 
         $project->update(['drive_folder_id' => $folderId]);
 
-        return back()->with('status', count($rows).' foto baru diimpor dari folder "'.$folderName.'".');
+        $message = count($rows).' foto baru diimpor';
+
+        if ($sizesFilled > 0) {
+            $message .= ', '.$sizesFilled.' ukuran foto diperbarui';
+        }
+
+        return back()->with('status', $message.' dari folder "'.$folderName.'".');
     }
 
     public function dummyPhotos(Project $project)
@@ -133,9 +172,14 @@ class ProjectController extends Controller
             return back()->with('status', 'Proyek ini sudah punya foto.');
         }
 
+        // Ukuran bervariasi supaya tata letak bertingkat bisa dicoba tanpa Drive
+        $sizes = [[1500, 1000], [1000, 1500], [1200, 1200], [1200, 1500], [1600, 900], [1200, 1600]];
+
         $rows = collect(range(1, 40))->map(fn ($i) => [
             'project_id' => $project->id,
             'file_name' => sprintf('IMG_%04d.jpg', $i),
+            'width' => $sizes[($i - 1) % count($sizes)][0],
+            'height' => $sizes[($i - 1) % count($sizes)][1],
             'created_at' => now(),
             'updated_at' => now(),
         ])->all();

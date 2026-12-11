@@ -1,11 +1,13 @@
 <?php
 
+use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\DeliveryController;
 use App\Http\Controllers\GalleryController;
 use App\Http\Controllers\GoogleDriveController;
 use App\Http\Controllers\PackageController;
 use App\Http\Controllers\ProfileController;
 use App\Http\Controllers\ProjectController;
+use App\Http\Controllers\StudioController;
 use Illuminate\Support\Facades\Route;
 
 Route::get('/', function () {
@@ -42,9 +44,9 @@ Route::get('/p/{token}/results/{deliverable}/download', [DeliveryController::cla
     ->middleware('throttle:30,1,resultdownload')
     ->name('delivery.download');
 
-Route::get('/dashboard', function () {
-    return view('dashboard');
-})->middleware(['auth', 'verified'])->name('dashboard');
+Route::get('/dashboard', DashboardController::class)
+    ->middleware(['auth', 'verified'])
+    ->name('dashboard');
 
 Route::middleware('auth')->group(function () {
     // Bawaan Breeze
@@ -56,6 +58,10 @@ Route::middleware('auth')->group(function () {
     Route::get('google/redirect', [GoogleDriveController::class, 'redirect'])->name('google.redirect');
     Route::get('google/callback', [GoogleDriveController::class, 'callback'])->name('google.callback');
     Route::post('google/disconnect', [GoogleDriveController::class, 'disconnect'])->name('google.disconnect');
+
+    // Tampilan studio
+    Route::get('studio', [StudioController::class, 'edit'])->name('studio.edit');
+    Route::put('studio', [StudioController::class, 'update'])->name('studio.update');
 
     // Fotografer
     Route::resource('packages', PackageController::class)->except('show');

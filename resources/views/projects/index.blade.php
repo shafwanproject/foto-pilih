@@ -8,8 +8,10 @@
     </x-slot>
 
     @php
+        // Kunci kosong ('') mewakili "Semua". Di PHP, kunci null otomatis berubah menjadi '',
+        // jadi perbandingannya harus memakai '' juga.
         $tabs = [
-            null => 'Semua',
+            '' => 'Semua',
             'waiting_selection' => 'Menunggu pilihan',
             'submitted' => 'Sudah dipilih',
             'editing' => 'Sedang diedit',
@@ -27,11 +29,12 @@
             <div class="flex gap-2 overflow-x-auto px-4 sm:px-0">
                 @foreach ($tabs as $value => $label)
                     @php
-                        $active = $filter === $value;
-                        $total = $value === null ? $counts->sum() : ($counts[$value] ?? 0);
+                        $value = (string) $value;
+                        $active = ($filter ?? '') === $value;
+                        $total = $value === '' ? $counts->sum() : ($counts[$value] ?? 0);
                     @endphp
 
-                    <a href="{{ $value === null ? route('projects.index') : route('projects.index', ['status' => $value]) }}"
+                    <a href="{{ $value === '' ? route('projects.index') : route('projects.index', ['status' => $value]) }}"
                        class="whitespace-nowrap rounded-full border px-3 py-1.5 text-sm {{ $active ? 'border-gray-800 bg-gray-800 text-white' : 'bg-white text-gray-700' }}">
                         {{ $label }} ({{ $total }})
                     </a>
